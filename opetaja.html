@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Õpetaja statistika</title>
+<style>
+  body { font-family: Arial, sans-serif; background: #f2f6fb; margin: 0; padding: 16px; color: #222; }
+  .kaart { max-width: 760px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  h1 { font-size: 22px; margin-top: 0; color: #1f4e8c; }
+  input { font-size: 16px; padding: 8px; border: 2px solid #9db8d9; border-radius: 6px; }
+  button { font-size: 16px; padding: 9px 18px; border: none; border-radius: 6px; background: #1f4e8c; color: #fff; cursor: pointer; }
+  table { border-collapse: collapse; width: 100%; margin-top: 14px; }
+  th, td { border-bottom: 1px solid #dde6f2; padding: 8px; text-align: left; }
+  th { background: #eaf2fc; }
+  .kokku { background: #eaf2fc; border-radius: 8px; padding: 10px 14px; margin-top: 14px; }
+  .bar { background: #e3e9f1; border-radius: 4px; height: 12px; width: 120px; display: inline-block; vertical-align: middle; }
+  .bar span { display: block; height: 100%; border-radius: 4px; background: #1b7a2f; }
+  #viga { color: #b3261e; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="kaart">
+  <h1>Õpetaja statistika</h1>
+  <input type="password" id="parool" placeholder="Parool">
+  <button onclick="lae()">Näita</button>
+  <div id="viga"></div>
+  <div id="tulemus"></div>
+</div>
+<script>
+const API = "https://script.google.com/macros/s/AKfycbxWsNNsMAbsmJoqgmKn9Qi70NOXOCBS7WLTX6Ow8Gbm5Mj98WnnpTQRPjEp75pGdh2zbQ/exec";
+const $ = id => document.getElementById(id);
+
+function lae() {
+  $("viga").textContent = "Laen...";
+  $("tulemus").innerHTML = "";
+  fetch(API + "?salasona=" + encodeURIComponent($("parool").value))
+    .then(r => r.json())
+    .then(d => {
+      if (!d.ok) { $("viga").textContent = "Vale parool."; return; }
+      $("viga").textContent = "";
+      naita(d.read.slice(1));
+    })
+    .catch(() => { $("viga").textContent = "Ühendus ei õnnestunud."; });
+}
+
+function naita(read) {
+  if (read.length === 0) { $("tulemus").textContent = "Tulemusi veel pole."; return; }
+  const kood = {};
+  let kokkuV = 0, kokkuO = 0;
+  read.forEach(r => {
+    const k = r[1];
+    if (!kood[k]) kood[k] = { v: 0, o: 0, viimane: r[0] };
+    kood[k].v++; kokkuV++;
+    if (Number(r[3]) === 1) { kood[k].o++; kokkuO++; }
+    kood[k].viimane = r[0];
+  });
+  const prots = kokkuV ? Math.round(kokkuO / kokkuV * 100) : 0;
+  let html = '<div class="kokku"><b>Kokku:</b> ' + Object.keys(kood).length + ' õpilast tegutsenud, ' +
+    kokkuV + ' vastust, õigeid ' + kokkuO + ' (' + prots + '%)</div>';
+  html += "<div style='overflow-x:auto'><table><tr><th>Kood</th><th>Vastatud</th><th>Õigeid</th><th>Õigete osa</th><th>Viimane kord</th></tr>";
+  Object.keys(kood).sort().forEach(k => {
+    const x = kood[k], p = Math.round(x.o / x.v * 100);
+    const aeg = new Date(x.viimane).toLocaleString("et-EE");
+    html += "<tr><td><b>" + k.replace(/[<>&]/g, "") + "</b></td><td>" + x.v + "</td><td>" + x.o +
+      '</td><td><span class="bar"><span style="width:' + p + '%"></span></span> ' + p + "%</td><td>" + aeg + "</td></tr>";
+  });
+  html += "</table></div>";
+  $("tulemus").innerHTML = html;
+}
+
+$("parool").addEventListener("keydown", e => { if (e.key === "Enter") lae(); });
+</script>
+</body>
+</html>
