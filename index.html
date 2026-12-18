@@ -5,69 +5,99 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kolmnurga nurkade summa</title>
 <style>
-  body { font-family: Arial, sans-serif; background: #f2f6fb; margin: 0; padding: 20px; color: #222; }
-  .kaart { max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
+  body { font-family: Arial, sans-serif; background: #f2f6fb; margin: 0; padding: 16px; color: #222; }
+  .kaart { max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.12); }
   h1 { font-size: 22px; margin-top: 0; color: #1f4e8c; }
-  .info { background: #eaf2fc; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+  .info { background: #eaf2fc; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; }
   .ylesanne { font-size: 18px; margin: 12px 0; }
   svg { width: 100%; max-width: 360px; display: block; margin: 0 auto; }
-  input { font-size: 18px; padding: 8px; width: 90px; border: 2px solid #9db8d9; border-radius: 6px; }
+  input { font-size: 18px; padding: 8px; width: 110px; border: 2px solid #9db8d9; border-radius: 6px; }
   button { font-size: 16px; padding: 9px 18px; border: none; border-radius: 6px; background: #1f4e8c; color: #fff; cursor: pointer; margin-left: 6px; }
   button:hover { background: #163a69; }
-  #tagasiside { min-height: 48px; margin-top: 14px; font-size: 17px; }
+  #tagasiside, #viga { min-height: 40px; margin-top: 12px; font-size: 17px; }
   .ok { color: #1b7a2f; } .vale { color: #b3261e; }
-  .edasi { margin-top: 8px; }
+  .edasi { margin: 8px 0 0 0; }
 </style>
 </head>
 <body>
 <div class="kaart">
   <h1>Kolmnurga nurkade summa</h1>
-  <div class="info">Meeldetuletus: kolmnurga nurkade summa on alati <b>180°</b>.</div>
-  <div id="loendur"></div>
-  <div class="ylesanne" id="tekst"></div>
-  <svg id="joonis" viewBox="0 0 360 230"></svg>
-  <div style="margin-top:14px">
-    <input type="number" id="vastus" placeholder="?"> °
-    <button onclick="kontrolli()">Kontrolli</button>
+
+  <!-- Sisenemine -->
+  <div id="sisse">
+    <p>Sisesta oma õpilaskood:</p>
+    <input type="text" id="kood" maxlength="4" placeholder="nt K7M2" style="text-transform:uppercase">
+    <button onclick="sisene()">Alusta</button>
+    <div id="viga" class="vale"></div>
   </div>
-  <div id="tagasiside"></div>
-  <button class="edasi" id="edasi" style="display:none" onclick="uus()">Järgmine ülesanne</button>
+
+  <!-- Ülesanded -->
+  <div id="mang" style="display:none">
+    <div class="info">Meeldetuletus: kolmnurga nurkade summa on alati <b>180°</b>.</div>
+    <div id="loendur"></div>
+    <div class="ylesanne" id="tekst"></div>
+    <svg id="joonis" viewBox="0 0 360 230"></svg>
+    <div id="sisestus" style="margin-top:14px">
+      <input type="number" id="vastus" placeholder="?"> °
+      <button onclick="kontrolli()">Kontrolli</button>
+    </div>
+    <div id="tagasiside"></div>
+    <button class="edasi" id="edasi" style="display:none" onclick="uus()">Järgmine ülesanne</button>
+  </div>
 </div>
 
 <script>
+const API = "https://script.google.com/macros/s/AKfycbxWsNNsMAbsmJoqgmKn9Qi70NOXOCBS7WLTX6Ow8Gbm5Mj98WnnpTQRPjEp75pGdh2zbQ/exec";
 const KOKKU = 10;
-let nr = 0, punktid = 0, vastatud = false, oige = 0;
+let kood = "", nr = 0, punktid = 0, vastatud = false, oige = 0;
 
 function juh(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+const $ = id => document.getElementById(id);
+
+function sisene() {
+  const k = $("kood").value.trim().toUpperCase();
+  if (k.length < 4) { $("viga").textContent = "Sisesta 4-märgiline kood."; return; }
+  $("viga").textContent = "Kontrollin...";
+  fetch(API + "?kood=" + encodeURIComponent(k))
+    .then(r => r.json())
+    .then(d => {
+      if (d.ok) { kood = k; $("sisse").style.display = "none"; $("mang").style.display = "block"; alusta(); }
+      else $("viga").textContent = "Seda koodi ei leitud. Kontrolli, kas kirjutasid õigesti.";
+    })
+    .catch(() => { $("viga").textContent = "Ühendus ei õnnestunud. Proovi uuesti."; });
+}
+
+function saada(ylesanne, onOige, vastus, oigeVastus) {
+  fetch(API, {
+    method: "POST", mode: "no-cors",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ kood: kood, ylesanne: ylesanne, oige: onOige, vastus: vastus, oigeVastus: oigeVastus })
+  }).catch(() => {});
+}
 
 function uus() {
   if (nr >= KOKKU) { lopp(); return; }
   nr++; vastatud = false;
-  document.getElementById("edasi").style.display = "none";
-  document.getElementById("tagasiside").innerHTML = "";
-  document.getElementById("vastus").value = "";
-  document.getElementById("loendur").innerHTML = "<b>Ülesanne " + nr + " / " + KOKKU + "</b>";
+  $("edasi").style.display = "none";
+  $("tagasiside").innerHTML = "";
+  $("vastus").value = "";
+  $("loendur").innerHTML = "<b>Ülesanne " + nr + " / " + KOKKU + "</b>";
 
   let nurgad;
-  const tuup = juh(0, 2);
-  if (tuup === 0) {            // täisnurkne kolmnurk
+  if (juh(0, 2) === 0) {
     const a = juh(15, 75);
     nurgad = [90, a, 90 - a];
-  } else {                      // suvaline kolmnurk
-    const a = juh(25, 90), b = juh(25, 120 - 0);
-    let c = 180 - a - b;
-    if (c < 20) { nurgad = [a, juh(25, 60), 0]; nurgad[2] = 180 - a - nurgad[1]; }
-    else nurgad = [a, b, c];
+  } else {
+    const a = juh(30, 80), b = juh(30, 80);
+    nurgad = [a, b, 180 - a - b];
   }
-  // sega nurkade järjekord
   nurgad.sort(() => Math.random() - 0.5);
   const tundmatu = juh(0, 2);
   oige = nurgad[tundmatu];
   const teada = nurgad.filter((x, i) => i !== tundmatu);
-
-  document.getElementById("tekst").innerHTML =
-    "Kolmnurga kaks nurka on <b>" + teada[0] + "°</b> ja <b>" + teada[1] + "°</b>. Leia kolmas nurk.";
+  $("tekst").innerHTML = "Kolmnurga kaks nurka on <b>" + teada[0] + "°</b> ja <b>" + teada[1] + "°</b>. Leia kolmas nurk.";
   joonista(nurgad, tundmatu);
+  $("vastus").focus();
 }
 
 function joonista(ang, tundmatu) {
@@ -77,57 +107,56 @@ function joonista(ang, tundmatu) {
   const xs = P.map(p => p[0]), ys = P.map(p => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
   const s = Math.min(280 / (maxX - minX), 160 / (maxY - minY));
-  const Q = P.map(p => [40 + (p[0] - minX) * s, 195 + (p[1] - maxY) * s + 0]);
+  const Q = P.map(p => [40 + (p[0] - minX) * s, 195 + (p[1] - maxY) * s]);
   const cx = (Q[0][0] + Q[1][0] + Q[2][0]) / 3, cy = (Q[0][1] + Q[1][1] + Q[2][1]) / 3;
   let svg = '<polygon points="' + Q.map(p => p.join(",")).join(" ") + '" fill="#dcebfb" stroke="#1f4e8c" stroke-width="3"/>';
   Q.forEach((p, i) => {
-    let dx = p[0] - cx, dy = p[1] - cy;
-    const l = Math.hypot(dx, dy) || 1;
+    const dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1;
     const tx = p[0] + dx / l * 24, ty = p[1] + dy / l * 24 + 5;
     const txt = i === tundmatu ? "?" : ang[i] + "°";
     const varv = i === tundmatu ? "#b3261e" : "#222";
     svg += '<text x="' + tx + '" y="' + ty + '" text-anchor="middle" font-size="18" font-weight="bold" fill="' + varv + '">' + txt + '</text>';
   });
-  document.getElementById("joonis").innerHTML = svg;
+  $("joonis").innerHTML = svg;
 }
 
 function kontrolli() {
   if (vastatud) return;
-  const v = document.getElementById("vastus").value;
-  if (v === "") { document.getElementById("tagasiside").innerHTML = "Kirjuta enne vastus."; return; }
+  const v = $("vastus").value;
+  if (v === "") { $("tagasiside").innerHTML = "Kirjuta enne vastus."; return; }
   vastatud = true;
-  const tf = document.getElementById("tagasiside");
-  if (Number(v) === oige) {
+  const onOige = Number(v) === oige;
+  if (onOige) {
     punktid++;
-    tf.innerHTML = '<span class="ok">✔ Õige! ' + oige + '°</span>';
+    $("tagasiside").innerHTML = '<span class="ok">✔ Õige! ' + oige + '°</span>';
   } else {
-    tf.innerHTML = '<span class="vale">✘ Vale. Õige vastus on ' + oige + '°.</span><br>Selgitus: 180° − (kahe teise nurga summa) = ' + oige + '°.';
+    $("tagasiside").innerHTML = '<span class="vale">✘ Vale. Õige vastus on ' + oige + '°.</span><br>Selgitus: 180° − (kahe teise nurga summa) = ' + oige + '°.';
   }
-  const e = document.getElementById("edasi");
+  saada(nr, onOige, v, oige);
+  const e = $("edasi");
   e.style.display = "inline-block";
   e.textContent = nr >= KOKKU ? "Vaata tulemust" : "Järgmine ülesanne";
 }
 
 function lopp() {
-  document.getElementById("loendur").innerHTML = "";
-  document.getElementById("joonis").innerHTML = "";
-  document.getElementById("edasi").style.display = "none";
-  document.getElementById("tagasiside").innerHTML = "";
-  document.getElementById("tekst").innerHTML =
-    "<b>Valmis!</b> Said " + punktid + " punkti " + KOKKU + "-st.<br><br><button onclick='alusta()'>Proovi uuesti</button>";
-  document.getElementById("vastus").parentElement.style.display = "none";
+  $("loendur").innerHTML = "";
+  $("joonis").innerHTML = "";
+  $("edasi").style.display = "none";
+  $("tagasiside").innerHTML = "";
+  $("sisestus").style.display = "none";
+  $("tekst").innerHTML = "<b>Valmis!</b> Said " + punktid + " punkti " + KOKKU + "-st.<br><br><button style='margin-left:0' onclick='alusta()'>Proovi uuesti</button>";
 }
 
 function alusta() {
   nr = 0; punktid = 0;
-  document.getElementById("vastus").parentElement.style.display = "block";
+  $("sisestus").style.display = "block";
   uus();
 }
 
-document.getElementById("vastus").addEventListener("keydown", e => {
+$("vastus").addEventListener("keydown", e => {
   if (e.key === "Enter") { vastatud ? uus() : kontrolli(); }
 });
-uus();
+$("kood").addEventListener("keydown", e => { if (e.key === "Enter") sisene(); });
 </script>
 </body>
 </html>
